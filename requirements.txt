@@ -1,0 +1,10 @@
+flask>=3.0.0
+python-dotenv>=1.0.0
+pyodbc>=5.0.0
+groq>=0.9.0
+pandas>=2.0.0
+pyadomd>=0.1.0
+pythonnet>=3.0.0
+
+# ── Terminal Colors ───────────────────────────────────────────
+colorama>=0.4.6

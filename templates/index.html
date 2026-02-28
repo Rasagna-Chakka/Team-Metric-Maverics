@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PBI Validation Engine</title>
+  <script src="https://cdn.jsdelivr.net/npm/powerbi-client@2.23.1/dist/powerbi.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg        : #f0f2f5;
+      --surface   : #ffffff;
+      --surface2  : #f6f8fa;
+      --surface3  : #eaeef2;
+      --border    : #d8dde3;
+      --border2   : #c6cdd5;
+      --text      : #1c2128;
+      --muted     : #57606a;
+      --dim       : #8c959f;
+      --accent    : #0969da;
+      --accent2   : #0550ae;
+      --accent-bg : #dbeafe;
+      --green     : #1a7f37;
+      --green-bg  : #dcfce7;
+      --yellow    : #9a6700;
+      --yellow-bg : #fef9c3;
+      --red       : #cf222e;
+      --red-bg    : #fee2e2;
+      --purple    : #7c3aed;
+      --orange    : #c2410c;
+      --cyan      : #0e7490;
+      --mono      : 'JetBrains Mono', monospace;
+      --sans      : 'DM Sans', sans-serif;
+      --radius    : 8px;
+      --shadow-sm : 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+      --shadow    : 0 4px 12px rgba(0,0,0,.08), 0 1px 3px rgba(0,0,0,.05);
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;display:flex;flex-direction:column;font-size:14px;}
+    header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;height:52px;display:flex;align-items:center;gap:.75rem;position:sticky;top:0;z-index:100;box-shadow:var(--shadow-sm);}
+    .logo{display:flex;align-items:center;gap:.6rem;font-family:var(--mono);font-size:.78rem;font-weight:600;letter-spacing:.04em;color:var(--text);}
+    .logo-box{width:28px;height:28px;background:linear-gradient(135deg,var(--accent2),var(--purple));border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.85rem;color:#fff;}
+    .hbadge{font-family:var(--mono);font-size:.62rem;background:var(--surface2);border:1px solid var(--border2);color:var(--muted);padding:.15rem .45rem;border-radius:20px;}
+    #gstatus{margin-left:auto;font-family:var(--mono);font-size:.68rem;color:var(--dim);font-weight:500;}
+    #gstatus.running{color:var(--accent);}
+    #gstatus.done{color:var(--green);}
+    .layout{display:grid;grid-template-columns:290px 1fr;flex:1;overflow:hidden;height:calc(100vh - 52px);}
+    .sidebar{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;}
+    .ph{padding:.6rem 1rem .45rem;font-family:var(--mono);font-size:.6rem;font-weight:600;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;border-bottom:1px solid var(--border);background:var(--surface2);}
+    .cs{padding:.75rem 1rem;border-bottom:1px solid var(--border);}
+    .fl{font-family:var(--mono);font-size:.62rem;color:var(--muted);margin-bottom:.28rem;display:block;letter-spacing:.04em;font-weight:500;}
+    .fi{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--mono);font-size:.72rem;padding:.42rem .6rem;outline:none;transition:border-color .15s,box-shadow .15s;}
+    .fi:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(9,105,218,.12);}
+    .fr{margin-bottom:.55rem;}
+    .hint{font-size:.63rem;color:var(--dim);margin-top:.2rem;line-height:1.4;}
+    .btn{width:100%;padding:.48rem .6rem;border-radius:var(--radius);border:none;cursor:pointer;font-family:var(--sans);font-size:.78rem;font-weight:600;transition:all .15s;}
+    .btn-sec{background:var(--surface2);color:var(--muted);border:1px solid var(--border2);}
+    .btn-sec:hover{background:var(--surface3);color:var(--text);}
+    .btn-pri{background:var(--accent);color:#fff;}
+    .btn-pri:hover{background:var(--accent2);}
+    .btn-pri:disabled{opacity:.4;cursor:not-allowed;}
+    .btn-stop{background:var(--red-bg);color:var(--red);border:1px solid rgba(207,34,46,.2);}
+    .btn-stop:hover{background:#fecaca;}
+    .btn-stop:disabled{opacity:.4;cursor:not-allowed;}
+    .trow{display:flex;gap:.35rem;margin-bottom:.55rem;}
+    .tbtn{flex:1;padding:.32rem;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-family:var(--mono);font-size:.65rem;cursor:pointer;text-align:center;transition:all .15s;}
+    .tbtn.active{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);}
+    .dbl{max-height:140px;overflow-y:auto;margin-top:.35rem;}
+    .dbi{padding:.3rem .55rem;font-family:var(--mono);font-size:.7rem;cursor:pointer;border-radius:5px;color:var(--muted);transition:all .1s;display:flex;align-items:center;gap:.4rem;}
+    .dbi:hover{background:var(--surface2);color:var(--text);}
+    .dbi.selected{background:var(--accent-bg);color:var(--accent);font-weight:500;}
+    .ddot{width:5px;height:5px;border-radius:50%;background:var(--border2);flex-shrink:0;}
+    .dbi.selected .ddot{background:var(--accent);}
+    .schema-wrap{padding:.45rem 1rem;border-bottom:1px solid var(--border);}
+    .tbl-row{margin-bottom:.3rem;}
+    .tbl-name{font-family:var(--mono);font-size:.68rem;color:var(--text);cursor:pointer;display:flex;align-items:center;gap:.3rem;padding:.18rem 0;}
+    .tbl-name:hover{color:var(--accent);}
+    .tbl-arrow{font-size:.5rem;color:var(--dim);transition:transform .15s;}
+    .tbl-arrow.open{transform:rotate(90deg);}
+    .tbl-cols{display:none;padding-left:.9rem;margin-top:.15rem;}
+    .tbl-cols.open{display:block;}
+    .col-row{font-family:var(--mono);font-size:.62rem;color:var(--muted);padding:.08rem 0;display:flex;gap:.35rem;}
+    .col-name{color:var(--text);}
+    .col-type{color:var(--dim);font-size:.58rem;}
+    .measure-list{max-height:160px;overflow-y:auto;margin-top:.35rem;}
+    .mi{display:flex;align-items:center;gap:.45rem;padding:.24rem .4rem;border-radius:5px;cursor:pointer;transition:background .1s;}
+    .mi:hover{background:var(--surface2);}
+    .mi input[type=checkbox]{accent-color:var(--accent);width:12px;height:12px;flex-shrink:0;}
+    .mi-name{font-family:var(--mono);font-size:.68rem;color:var(--text);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .mi-sel-all{font-family:var(--mono);font-size:.62rem;color:var(--accent);cursor:pointer;}
+    .mi-sel-all:hover{text-decoration:underline;}
+    .prog-sec{padding:.65rem 1rem;border-top:1px solid var(--border);}
+    .ps{display:flex;align-items:center;gap:.45rem;padding:.22rem 0;font-size:.72rem;color:var(--dim);transition:color .2s;}
+    .ps.active{color:var(--accent);font-weight:500;}
+    .ps.done{color:var(--green);}
+    .ps.error{color:var(--red);}
+    .si{font-size:.75rem;width:.85rem;text-align:center;flex-shrink:0;}
+    .si.spin{animation:spin .8s linear infinite;display:inline-block;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .tabs{background:var(--surface);border-bottom:2px solid var(--border);display:flex;padding:0 1.25rem;}
+    .tab{padding:.65rem 1rem;font-family:var(--mono);font-size:.7rem;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;white-space:nowrap;font-weight:500;}
+    .tab:hover{color:var(--text);}
+    .tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+    .tbadge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;background:var(--surface3);border-radius:8px;font-size:.58rem;padding:0 .28rem;margin-left:.3rem;color:var(--muted);}
+    .tab.active .tbadge{background:var(--accent);color:#fff;}
+    .tc{display:none;flex:1;overflow-y:auto;padding:1.1rem;flex-direction:column;gap:.75rem;}
+    .tc.active{display:flex;}
+    #log-content{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.8rem;font-family:var(--mono);font-size:.7rem;line-height:1.75;overflow-y:auto;flex:1;min-height:400px;box-shadow:var(--shadow-sm);}
+    .ll{display:flex;gap:.6rem;align-items:flex-start;}
+    .lt{color:var(--dim);flex-shrink:0;font-size:.65rem;margin-top:.05rem;}
+    .lm{flex:1;}
+    .log-info .lm{color:var(--muted);}
+    .log-success .lm{color:var(--green);font-weight:500;}
+    .log-error .lm{color:var(--red);}
+    .log-warn .lm{color:var(--yellow);}
+    .log-dax .lm{color:var(--purple);}
+    .log-ai .lm{color:var(--orange);}
+    .log-value .lm{color:var(--cyan);font-weight:600;}
+    .log-section .lm{color:var(--accent);font-weight:700;letter-spacing:.05em;}
+    .log-pass .lm{color:var(--green);font-weight:500;}
+    .log-fail .lm{color:var(--red);font-weight:500;}
+    .sumbar{display:none;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.9rem 1.25rem;gap:2rem;align-items:center;box-shadow:var(--shadow-sm);}
+    .sumbar.vis{display:flex;}
+    .sstat{text-align:center;}
+    .snum{font-family:var(--mono);font-size:1.5rem;font-weight:700;}
+    .slbl{font-size:.6rem;color:var(--muted);margin-top:.1rem;text-transform:uppercase;letter-spacing:.07em;}
+    .st-total .snum{color:var(--text);}
+    .st-pass .snum{color:var(--green);}
+    .st-fail .snum{color:var(--red);}
+    .st-warn .snum{color:var(--yellow);}
+    .st-skip .snum{color:var(--dim);}
+    .sdiv{width:1px;background:var(--border);align-self:stretch;}
+    .sqlcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;animation:fadeUp .25s ease;box-shadow:var(--shadow-sm);}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
+    .scard-hdr{display:flex;align-items:center;gap:.6rem;padding:.6rem .85rem;background:var(--surface2);border-bottom:1px solid var(--border);}
+    .scard-title{font-weight:600;font-size:.8rem;flex:1;color:var(--text);}
+    .tbadge2{font-family:var(--mono);font-size:.58rem;padding:.12rem .38rem;border-radius:4px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;}
+    .t-scalar{background:var(--accent-bg);color:var(--accent);border:1px solid rgba(9,105,218,.2);}
+    .t-visual{background:#ede9fe;color:var(--purple);border:1px solid rgba(124,58,237,.2);}
+    .t-skip{background:var(--surface3);color:var(--muted);}
+    .compare-grid{display:grid;grid-template-columns:1fr 1fr;}
+    .cp{display:flex;flex-direction:column;}
+    .cp:first-child{border-right:1px solid var(--border);}
+    .cp-lbl{padding:.28rem .7rem;font-family:var(--mono);font-size:.58rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--border);}
+    .cp-lbl.dax{background:#f5f0ff;color:var(--purple);}
+    .cp-lbl.sql{background:#f0fdf4;color:var(--green);}
+    pre.cblock{padding:.7rem;font-family:var(--mono);font-size:.68rem;line-height:1.65;overflow-x:auto;white-space:pre-wrap;word-break:break-all;flex:1;margin:0;}
+    pre.cblock.dax-code{color:var(--purple);background:#faf5ff;}
+    pre.cblock.sql-code{color:#166534;background:#f0fdf4;}
+    .skip-banner{padding:.45rem .85rem;font-family:var(--mono);font-size:.68rem;color:var(--muted);background:var(--surface2);border-top:1px solid var(--border);}
+    .rcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;animation:fadeUp .25s ease;box-shadow:var(--shadow-sm);}
+    .rcard.pass{border-left:3px solid var(--green);}
+    .rcard.warn{border-left:3px solid var(--yellow);}
+    .rcard.fail{border-left:3px solid var(--red);}
+    .rcard.skip{border-left:3px solid var(--border2);opacity:.7;}
+    .rhdr{display:flex;align-items:center;gap:.6rem;padding:.6rem .85rem;}
+    .rstatus{font-family:var(--mono);font-size:.62rem;font-weight:700;padding:.14rem .42rem;border-radius:4px;letter-spacing:.05em;}
+    .s-pass{background:var(--green-bg);color:var(--green);}
+    .s-warn{background:var(--yellow-bg);color:var(--yellow);}
+    .s-fail{background:var(--red-bg);color:var(--red);}
+    .s-skip{background:var(--surface3);color:var(--muted);}
+    .rname{font-weight:600;font-size:.82rem;flex:1;color:var(--text);}
+    .rtype{font-family:var(--mono);font-size:.62rem;color:var(--muted);}
+    .rbody{padding:.6rem .85rem;border-top:1px solid var(--border);}
+    .rnotes{font-family:var(--mono);font-size:.68rem;color:var(--muted);}
+    .mrow{display:flex;gap:1.5rem;margin-top:.4rem;}
+    .met{display:flex;flex-direction:column;gap:.08rem;}
+    .mlbl{font-size:.6rem;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;}
+    .mval{font-family:var(--mono);font-size:.85rem;font-weight:600;color:var(--text);}
+    .vtable-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;animation:fadeUp .25s ease;box-shadow:var(--shadow-sm);}
+    .vthdr{display:flex;align-items:center;gap:.6rem;padding:.5rem .85rem;background:var(--surface2);border-bottom:1px solid var(--border);}
+    .vtitle{font-size:.75rem;font-weight:600;flex:1;color:var(--text);}
+    .vsrc{font-family:var(--mono);font-size:.58rem;padding:.1rem .32rem;border-radius:3px;font-weight:600;}
+    .vsrc-pbi{background:var(--accent-bg);color:var(--accent);}
+    .vsrc-sql{background:var(--green-bg);color:var(--green);}
+    table.dt{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:.65rem;}
+    table.dt th{background:var(--surface2);color:var(--muted);text-align:left;padding:.3rem .65rem;font-weight:500;border-bottom:1px solid var(--border);}
+    table.dt td{padding:.28rem .65rem;border-bottom:1px solid var(--border);color:var(--text);}
+    table.dt tr:last-child td{border-bottom:none;}
+    table.dt tr:hover td{background:var(--surface2);}
+    .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:3rem 2rem;color:var(--dim);}
+    .eico{font-size:1.75rem;opacity:.4;}
+    .etxt{font-family:var(--mono);font-size:.72rem;color:var(--dim);}
+    .extract-status{display:none;margin-top:.45rem;padding:.35rem .55rem;border-radius:5px;font-family:var(--mono);font-size:.65rem;border:1px solid;align-items:center;gap:.4rem;}
+    .extract-status.running{display:flex;background:#eff6ff;color:var(--accent);border-color:rgba(9,105,218,.2);}
+    .extract-status.done{display:flex;background:var(--green-bg);color:var(--green);border-color:rgba(26,127,55,.2);}
+    .extract-status.warn{display:flex;background:var(--yellow-bg);color:var(--yellow);border-color:rgba(154,103,0,.2);}
+    .extract-status.error{display:flex;background:var(--red-bg);color:var(--red);border-color:rgba(207,34,46,.2);}
+    ::-webkit-scrollbar{width:4px;height:4px;}
+    ::-webkit-scrollbar-track{background:transparent;}
+    ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+    select.fi option{background:var(--surface);}
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-box">⬡</div>
+    PBI VALIDATION ENGINE
+  </div>
+  <span class="hbadge">groq/compound</span>
+  <span id="gstatus">idle</span>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="ph">Power BI</div>
+    <div class="cs">
+      <div class="fr"><label class="fl">WORKSPACE</label><input class="fi" id="pbi-ws" placeholder="MM_Test"/></div>
+      <div class="fr">
+        <label class="fl">DATASET NAME <span style="color:var(--yellow)" title="Dataset name not report name">⚠</span></label>
+        <input class="fi" id="pbi-ds" placeholder="Task 4_Market Sales Dataset"/>
+        <p class="hint" style="color:var(--yellow)">Dataset name — not the report name</p>
+      </div>
+      <div class="fr">
+        <label class="fl">REPORT NAME <span style="color:var(--dim);font-weight:400">(visual extraction)</span></label>
+        <input class="fi" id="report-name" placeholder="My Sales Report"/>
+        <p class="hint">If provided, visuals are auto-extracted before validation runs</p>
+      </div>
+      <div class="extract-status" id="extract-status">
+        <span id="extract-status-icon">⏳</span>
+        <span id="extract-status-msg">Extracting visuals...</span>
+      </div>
+    </div>
+    <div class="ph">SQL Server</div>
+    <div class="cs">
+      <div class="fr"><label class="fl">SERVER</label><input class="fi" id="sql-srv" placeholder="L-IT-0304"/></div>
+      <div class="fr"><label class="fl">AUTHENTICATION</label>
+        <div class="trow">
+          <div class="tbtn active" id="at-win" onclick="setAuth('win')">Windows Auth</div>
+          <div class="tbtn" id="at-sql" onclick="setAuth('sql')">SQL Login</div>
+        </div>
+      </div>
+      <div id="sql-creds" style="display:none">
+        <div class="fr"><label class="fl">USERNAME</label><input class="fi" id="sql-usr" placeholder="sa"/></div>
+        <div class="fr"><label class="fl">PASSWORD</label><input class="fi" id="sql-pwd" type="password"/></div>
+      </div>
+      <button class="btn btn-sec" onclick="discoverDatabases()" style="margin-bottom:.4rem">⬡ Discover Databases</button>
+      <div id="db-wrap" style="display:none">
+        <label class="fl" style="margin-top:.35rem">SELECT DATABASE</label>
+        <div class="dbl" id="db-list"></div>
+      </div>
+    </div>
+    <div id="schema-section" style="display:none">
+      <div class="ph">Database Schema</div>
+      <div class="schema-wrap" id="schema-browser"></div>
+    </div>
+    <div id="measure-section" style="display:none">
+      <div class="ph" style="display:flex;align-items:center;justify-content:space-between">
+        <span>Measures to Validate</span>
+        <span style="font-size:.6rem;color:var(--muted);text-transform:none;letter-spacing:0;font-family:var(--sans)"><span id="sel-count">0</span> selected</span>
+      </div>
+      <div class="cs" style="padding:.5rem .85rem">
+        <div style="background:var(--yellow-bg);border:1px solid rgba(154,103,0,.2);border-radius:6px;padding:.45rem .6rem;margin-bottom:.5rem;font-size:.65rem;color:var(--yellow);line-height:1.5">
+          <strong>ℹ Dataset contains all measures.</strong><br>Uncheck ones not in your report, or search to filter.
+        </div>
+        <input class="fi" id="meas-search" placeholder="🔍 Filter measures..." style="margin-bottom:.35rem;font-size:.68rem" oninput="filterMeasures(this.value)"/>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.08rem .2rem .25rem">
+          <span style="font-family:var(--mono);font-size:.6rem;color:var(--dim)"><span id="visible-count">0</span> shown</span>
+          <div style="display:flex;gap:.55rem">
+            <span class="mi-sel-all" onclick="selectNone()" style="color:var(--dim)">None</span>
+            <span class="mi-sel-all" onclick="toggleAll()">All</span>
+          </div>
+        </div>
+        <div class="measure-list" id="measure-list"></div>
+      </div>
+    </div>
+    <div class="prog-sec">
+      <div class="ph" style="padding:0 0 .45rem;border:none;background:none">Progress</div>
+      <div class="ps" id="sp-extract"><span class="si">○</span> Extract visuals</div>
+      <div class="ps" id="sp-pbi">   <span class="si">○</span> Connect Power BI</div>
+      <div class="ps" id="sp-model"> <span class="si">○</span> Extract model</div>
+      <div class="ps" id="sp-meas">  <span class="si">○</span> Extract measures</div>
+      <div class="ps" id="sp-sql">   <span class="si">○</span> Connect SQL Server</div>
+      <div class="ps" id="sp-scal">  <span class="si">○</span> Scalar validation</div>
+      <div class="ps" id="sp-vis">   <span class="si">○</span> Visual validation</div>
+    </div>
+    <div style="padding:.75rem 1rem;margin-top:auto;border-top:1px solid var(--border)">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.4rem">
+        <button class="btn btn-pri" id="run-btn" onclick="startValidation()" disabled>▶ Run Validation</button>
+        <button class="btn btn-stop" id="stop-btn" onclick="stopValidation()" disabled>⏹ Stop</button>
+      </div>
+    </div>
+    <div id="hidden-pbi-container" style="display:none;width:800px;height:600px;position:fixed;left:-9999px;top:-9999px;"></div>
+  </aside>
+  <div style="display:flex;flex-direction:column;overflow:hidden;">
+    <div class="tabs">
+      <div class="tab active" onclick="sw('log')"     id="tab-log">    Live Log     <span class="tbadge" id="b-log">0</span></div>
+      <div class="tab"        onclick="sw('config')"  id="tab-config"> Config</div>
+      <div class="tab"        onclick="sw('sql')"     id="tab-sql">    DAX vs SQL   <span class="tbadge" id="b-sql">0</span></div>
+      <div class="tab"        onclick="sw('visuals')" id="tab-visuals">Visual Data  <span class="tbadge" id="b-vis">0</span></div>
+      <div class="tab"        onclick="sw('results')" id="tab-results">Results      <span class="tbadge" id="b-res">0</span></div>
+    </div>
+    <div class="tc active" id="pane-log">
+      <div id="log-content"><div class="empty"><div class="eico">⬡</div><div class="etxt">Configure connections and click Run Validation</div></div></div>
+    </div>
+    <div class="tc" id="pane-config">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem;display:flex;flex-direction:column;gap:1.25rem;height:100%;box-shadow:var(--shadow-sm);">
+        <div style="display:flex;flex-direction:column;flex:1;">
+          <label class="fl" style="font-size:.72rem;color:var(--accent);margin-bottom:.45rem;">EXTRACTED VISUALS JSON</label>
+          <p class="hint" style="margin-bottom:.65rem;">Auto-populated when Run is clicked (if report name is set). You can also paste manually.</p>
+          <textarea class="fi" id="visual-specs" style="flex:1;resize:vertical;line-height:1.5;font-family:var(--mono);font-size:.72rem;min-height:200px;" placeholder="[]"></textarea>
+        </div>
+        <div>
+          <label class="fl" style="font-size:.72rem;color:var(--accent);margin-bottom:.45rem;">FILTER CONTEXT JSON</label>
+          <textarea class="fi" id="filter-context" style="height:140px;resize:vertical;line-height:1.5;font-family:var(--mono);font-size:.72rem;" placeholder="{}"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="pane-sql">
+      <div id="sum-bar" class="sumbar">
+        <div class="sstat st-total"><div class="snum" id="s-total">0</div><div class="slbl">Total</div></div>
+        <div class="sdiv"></div>
+        <div class="sstat st-pass"><div class="snum" id="s-pass">0</div><div class="slbl">Pass</div></div>
+        <div class="sstat st-fail"><div class="snum" id="s-fail">0</div><div class="slbl">Fail</div></div>
+        <div class="sstat st-warn"><div class="snum" id="s-warn">0</div><div class="slbl">Warn</div></div>
+        <div class="sstat st-skip"><div class="snum" id="s-skip">0</div><div class="slbl">Skip</div></div>
+      </div>
+      <div id="sql-cards"><div class="empty"><div class="eico">⬡</div><div class="etxt">Generated SQL queries appear here</div></div></div>
+    </div>
+    <div class="tc" id="pane-visuals">
+      <div id="vis-cards"><div class="empty"><div class="eico">◈</div><div class="etxt">Extracted visual data appears here</div></div></div>
+    </div>
+    <div class="tc" id="pane-results">
+      <div id="res-cards"><div class="empty"><div class="eico">◎</div><div class="etxt">Validation results appear here</div></div></div>
+    </div>
+  </div>
+</div>
+<script>
+let selDb=null,authMode='win',allMeasures=[],selectedMeas=new Set(),currentRunId=null,currentES=null;
+const visStore={};
+['pbi-ws','pbi-ds'].forEach(id=>document.getElementById(id)?.addEventListener('input',checkRunReady));
+
+function setAuth(m){authMode=m;document.getElementById('at-win').classList.toggle('active',m==='win');document.getElementById('at-sql').classList.toggle('active',m==='sql');document.getElementById('sql-creds').style.display=m==='sql'?'':'none';}
+
+async function discoverDatabases(){
+  const server=document.getElementById('sql-srv').value.trim();
+  if(!server){alert('Enter a server name first.');return;}
+  const res=await fetch('/api/list-databases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sqlParams())});
+  const data=await res.json();
+  if(data.error){alert('Error: '+data.error);return;}
+  const list=document.getElementById('db-list');list.innerHTML='';
+  data.databases.forEach(db=>{const el=document.createElement('div');el.className='dbi';el.innerHTML=`<span class="ddot"></span>${db}`;el.onclick=()=>selectDb(db,el);list.appendChild(el);});
+  document.getElementById('db-wrap').style.display='';
+}
+
+async function selectDb(db,el){
+  selDb=db;document.querySelectorAll('.dbi').forEach(e=>e.classList.remove('selected'));el.classList.add('selected');
+  const res=await fetch('/api/database-schema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...sqlParams(),database:db})});
+  const data=await res.json();if(data.error){alert('Schema error: '+data.error);return;}
+  renderSchemaBrowser(data);checkRunReady();
+}
+
+function renderSchemaBrowser(data){
+  const schema=data.schema||{},rc=data.row_counts||{},wrap=document.getElementById('schema-browser');wrap.innerHTML='';
+  Object.entries(schema).forEach(([tbl,cols])=>{
+    const rows=rc[tbl]!==undefined?`${Number(rc[tbl]).toLocaleString()} rows`:'';
+    const div=document.createElement('div');div.className='tbl-row';
+    div.innerHTML=`<div class="tbl-name" onclick="toggleTbl(this)"><span class="tbl-arrow">▶</span><span style="color:var(--accent);font-size:.7rem">●</span><span>${escH(tbl)}</span><span style="color:var(--dim);font-size:.6rem;margin-left:auto">${rows}</span></div><div class="tbl-cols">${cols.map(c=>`<div class="col-row"><span class="col-name">${escH(c.column)}</span><span class="col-type">${escH(c.data_type)}</span></div>`).join('')}</div>`;
+    wrap.appendChild(div);
+  });
+  document.getElementById('schema-section').style.display='';
+}
+
+function toggleTbl(el){el.querySelector('.tbl-arrow').classList.toggle('open');el.nextElementSibling.classList.toggle('open');}
+
+function renderMeasureList(measures){
+  allMeasures=measures;selectedMeas=new Set(measures.map(m=>m.name));
+  const list=document.getElementById('measure-list');list.innerHTML='';
+  measures.forEach(m=>{
+    const row=document.createElement('div');row.className='mi';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;
+    cb.onchange=()=>{if(cb.checked)selectedMeas.add(m.name);else selectedMeas.delete(m.name);document.getElementById('sel-count').textContent=selectedMeas.size;};
+    const lbl=document.createElement('span');lbl.className='mi-name';lbl.title=m.name;lbl.textContent=m.name;
+    row.appendChild(cb);row.appendChild(lbl);list.appendChild(row);
+  });
+  document.getElementById('sel-count').textContent=measures.length;
+  document.getElementById('visible-count').textContent=measures.length;
+  document.getElementById('meas-search').value='';
+  document.getElementById('measure-section').style.display='';
+}
+
+function toggleAll(){const rows=document.querySelectorAll('#measure-list .mi:not([style*="display: none"]):not([style*="display:none"])');const cbs=[...rows].map(r=>r.querySelector('input[type=checkbox]'));const all=cbs.every(c=>c.checked);cbs.forEach(c=>{c.checked=!all;const n=c.nextElementSibling.textContent;if(!all)selectedMeas.add(n);else selectedMeas.delete(n);});document.getElementById('sel-count').textContent=selectedMeas.size;}
+function selectNone(){document.querySelectorAll('#measure-list input[type=checkbox]').forEach(c=>{c.checked=false;selectedMeas.delete(c.nextElementSibling.textContent);});document.getElementById('sel-count').textContent=0;}
+function filterMeasures(q){q=q.trim().toLowerCase();let v=0;document.querySelectorAll('#measure-list .mi').forEach(r=>{const show=!q||r.querySelector('.mi-name').textContent.toLowerCase().includes(q);r.style.display=show?'':'none';if(show)v++;});document.getElementById('visible-count').textContent=v;}
+function checkRunReady(){const ws=document.getElementById('pbi-ws').value.trim(),ds=document.getElementById('pbi-ds').value.trim();document.getElementById('run-btn').disabled=!(selDb&&ws&&ds);}
+
+function sw(name){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tc').forEach(t=>t.classList.remove('active'));document.getElementById('tab-'+name).classList.add('active');document.getElementById('pane-'+name).classList.add('active');}
+function bump(name){const map={log:'b-log',sql:'b-sql',visuals:'b-vis',results:'b-res'};const el=document.getElementById(map[name]);if(el)el.textContent=parseInt(el.textContent||0)+1;}
+
+function addLog(msg,level){const box=document.getElementById('log-content');const emp=box.querySelector('.empty');if(emp)emp.remove();const t=new Date().toLocaleTimeString('en-US',{hour12:false});const d=document.createElement('div');d.className=`ll log-${level}`;d.innerHTML=`<span class="lt">${t}</span><span class="lm">${escH(msg)}</span>`;box.appendChild(d);box.scrollTop=box.scrollHeight;bump('log');}
+
+function addSqlCard(ev){
+  const wrap=document.getElementById('sql-cards');const emp=wrap.querySelector('.empty');if(emp)emp.remove();
+  const isSkip=ev.skipped===true;const typeCls=isSkip?'t-skip':(ev.type==='scalar'?'t-scalar':'t-visual');
+  const typeLabel=isSkip?'SKIPPED':(ev.type==='scalar'?'SCALAR':`VISUAL · ${(ev.visual_type||'').toUpperCase()}`);
+  const body=ev.dax?`<div class="compare-grid"><div class="cp"><div class="cp-lbl dax">⬡ DAX — Power BI</div><pre class="cblock dax-code">${escH(ev.dax)}</pre></div><div class="cp"><div class="cp-lbl sql">⬤ SQL — Generated</div><pre class="cblock sql-code">${escH(fmtSQL(ev.sql))}</pre></div></div>${isSkip?`<div class="skip-banner">⏭ ${escH((ev.sql||'').replace('-- Skipped: ',''))}</div>`:''}`:`<pre class="cblock sql-code" style="padding:.7rem">${escH(fmtSQL(ev.sql))}</pre>`;
+  const card=document.createElement('div');card.className='sqlcard';if(isSkip)card.style.opacity='0.55';
+  card.innerHTML=`<div class="scard-hdr"><div class="scard-title">${escH(ev.measure)}</div><span class="tbadge2 ${typeCls}">${typeLabel}</span></div>${body}`;
+  wrap.appendChild(card);bump('sql');
+}
+
+function handleVisData(ev,src){const n=ev.visual_name;if(!visStore[n])visStore[n]={pbi:null,sql:null};if(src==='pbi')visStore[n].pbi=ev.data;if(src==='sql')visStore[n].sql=ev.data;renderVisSection(n);}
+function renderVisSection(name){
+  const d=visStore[name],wrap=document.getElementById('vis-cards');const emp=wrap.querySelector('.empty');if(emp)emp.remove();
+  const sid='vs-'+slug(name);let sec=document.getElementById(sid);
+  if(!sec){sec=document.createElement('div');sec.id=sid;sec.style.marginBottom='1.1rem';sec.innerHTML=`<div style="font-size:.82rem;font-weight:600;margin-bottom:.55rem;color:var(--text)"><span style="color:var(--purple)">◈</span> ${escH(name)}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem" id="vg-${slug(name)}"></div>`;wrap.appendChild(sec);bump('visuals');}
+  const grid=document.getElementById('vg-'+slug(name));grid.innerHTML='';
+  if(d.pbi)grid.appendChild(mkDataTable(d.pbi,'pbi','Power BI'));if(d.sql)grid.appendChild(mkDataTable(d.sql,'sql','SQL Server'));
+}
+function mkDataTable(rows,src,label){
+  const wrap=document.createElement('div');wrap.className='vtable-wrap';
+  const sc=src==='pbi'?'vsrc-pbi':'vsrc-sql',sl=src==='pbi'?'⬡ Power BI':'⬤ SQL Server';
+  if(!rows||!rows.length){wrap.innerHTML=`<div class="vthdr"><span class="vtitle">${label}</span><span class="vsrc ${sc}">${sl}</span></div><div class="empty" style="padding:1.25rem"><div class="etxt">No data</div></div>`;return wrap;}
+  const cols=Object.keys(rows[0]),thead=cols.map(c=>`<th>${escH(c)}</th>`).join(''),tbody=rows.map(r=>`<tr>${cols.map(c=>`<td>${escH(String(r[c]??''))}</td>`).join('')}</tr>`).join('');
+  wrap.innerHTML=`<div class="vthdr"><span class="vtitle">${label}</span><span class="vsrc ${sc}">${sl}</span></div><div style="overflow:auto;max-height:260px"><table class="dt"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>`;
+  return wrap;
+}
+
+function addResultCard(r){
+  const wrap=document.getElementById('res-cards');const emp=wrap.querySelector('.empty');if(emp)emp.remove();
+  const s=r.status,cls=s==='PASS'?'pass':s==='WARN'?'warn':s==='SKIP'?'skip':'fail',sc=`s-${cls}`;
+  let metrics='';
+  if(r.validation_type==='Scalar'&&r.status!=='SKIP')metrics=`<div class="mrow"><div class="met"><div class="mlbl">Power BI</div><div class="mval">${fmt(r.pbi_scalar)}</div></div><div class="met"><div class="mlbl">SQL Server</div><div class="mval">${fmt(r.sql_scalar)}</div></div><div class="met"><div class="mlbl">Difference</div><div class="mval" style="color:${r.diff_pct>1?'var(--red)':'var(--green)'}">${r.diff_pct}%</div></div></div>`;
+  else if(r.validation_type==='Visual')metrics=`<div class="mrow"><div class="met"><div class="mlbl">Rows Compared</div><div class="mval">${r.total_rows}</div></div><div class="met"><div class="mlbl">Mismatches</div><div class="mval" style="color:${r.mismatch_rows>0?'var(--red)':'var(--green)'}">${r.mismatch_rows}</div></div><div class="met"><div class="mlbl">Max Δ</div><div class="mval">${r.max_diff_pct}%</div></div></div>`;
+  const mismTbl=r.mismatches&&r.mismatches.length?buildMismatch(r.mismatches):'';
+  const card=document.createElement('div');card.className=`rcard ${cls}`;
+  card.innerHTML=`<div class="rhdr"><span class="rstatus ${sc}">${s}</span><span class="rname">${escH(r.name)}</span><span class="rtype">${r.validation_type}</span></div><div class="rbody"><div class="rnotes">${escH(r.notes)}</div>${metrics}${mismTbl}</div>`;
+  wrap.appendChild(card);bump('results');
+}
+function buildMismatch(rows){const cols=Object.keys(rows[0]),thead=cols.map(c=>`<th>${escH(c)}</th>`).join(''),tbody=rows.map(r=>`<tr>${cols.map(c=>`<td>${escH(String(r[c]??''))}</td>`).join('')}</tr>`).join('');return `<div style="margin-top:.5rem"><div style="font-size:.6rem;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.28rem">Mismatched Rows</div><div style="overflow:auto;max-height:160px"><table class="dt"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div></div>`;}
+
+function handleEvent(ev){
+  switch(ev.type){
+    case 'log':
+      addLog(ev.data.message,ev.data.level);
+      if(ev.data.message.includes('Connecting to Power BI'))  stepA('sp-pbi');
+      if(ev.data.message.includes('Extracting model'))        {stepD('sp-pbi');stepA('sp-model');}
+      if(ev.data.message.includes('Extracting DAX measures')) {stepD('sp-model');stepA('sp-meas');}
+      if(ev.data.message.includes('Connecting to SQL Server')){stepD('sp-meas');stepA('sp-sql');}
+      if(ev.data.message.includes('MEASURE VALIDATION'))      {stepD('sp-sql');stepA('sp-scal');}
+      if(ev.data.message.includes('VISUAL VALIDATION'))       {stepD('sp-scal');stepA('sp-vis');}
+      if(ev.data.message.includes('Complete'))                stepD('sp-vis');
+      break;
+    case 'measures_found': renderMeasureList(ev.data.all_measures||ev.data.measures);addLog(`  ↳ Measures: ${(ev.data.all_measures||ev.data.measures).map(m=>m.name).join(', ')}`,'info');break;
+    case 'sql_generated':     addSqlCard(ev.data);break;
+    case 'visual_pbi_data':   handleVisData(ev.data,'pbi');break;
+    case 'visual_sql_data':   handleVisData(ev.data,'sql');break;
+    case 'validation_result': addResultCard(ev.data);break;
+    case 'visual_suggestions': if(ev.data.suggestions.length)addLog(`  ↳ Visuals: ${ev.data.suggestions.map(s=>s.visual_name).join(', ')}`,'info');break;
+    case 'summary':
+      ['total','pass','fail','warn','skip'].forEach(k=>{const el=document.getElementById('s-'+k);if(el)el.textContent=ev.data[k==='total'?'total':k+'ed']??ev.data[k]??0;});
+      document.getElementById('sum-bar').classList.add('vis');
+      currentRunId=null;_finishRun();
+      document.getElementById('gstatus').textContent='done';document.getElementById('gstatus').className='done';
+      break;
+    case 'done': currentRunId=null;if(currentES){currentES.close();currentES=null;}_finishRun();break;
+    case 'stopped': addLog('Validation stopped by user.','warn');currentRunId=null;if(currentES){currentES.close();currentES=null;}_finishRun();document.getElementById('gstatus').textContent='stopped';document.getElementById('gstatus').className='';break;
+    case 'error': currentRunId=null;if(currentES){currentES.close();currentES=null;}_finishRun();document.getElementById('gstatus').textContent='error';document.getElementById('gstatus').className='';break;
+  }
+}
+
+function stepA(id){const el=document.getElementById(id);if(!el)return;el.className='ps active';const si=el.querySelector('.si');si.className='si spin';si.textContent='◌';}
+function stepD(id){const el=document.getElementById(id);if(!el)return;el.className='ps done';const si=el.querySelector('.si');si.className='si';si.textContent='✓';}
+function stepE(id){const el=document.getElementById(id);if(!el)return;el.className='ps error';const si=el.querySelector('.si');si.className='si';si.textContent='✗';}
+
+function setExtractStatus(state,msg){
+  const el=document.getElementById('extract-status');
+  const ico=document.getElementById('extract-status-icon');
+  const txt=document.getElementById('extract-status-msg');
+  el.className=`extract-status ${state}`;
+  ico.textContent=state==='running'?'⏳':state==='done'?'✅':'⚠';
+  txt.textContent=msg;
+}
+
+async function autoExtractVisuals(){
+  const workspace=document.getElementById('pbi-ws').value.trim();
+  const reportName=document.getElementById('report-name').value.trim();
+  if(!reportName)return null;
+  setExtractStatus('running',`Extracting visuals from "${reportName}"...`);
+  stepA('sp-extract');
+  addLog(`🔍 Auto-extracting visuals from report "${reportName}"...`,'info');
+  try{
+    const res=await fetch('/api/report-embed-info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({workspace,report_name:reportName})});
+    const data=await res.json();
+    if(data.error)throw new Error(data.error);
+    const pbiClient=window['powerbi-client'];
+    if(!pbiClient)throw new Error('Power BI client library not loaded.');
+    const models=pbiClient.models;
+    const config={type:'report',tokenType:models.TokenType.Embed,accessToken:data.embed_token,embedUrl:data.embed_url,id:data.report_id,settings:{background:models.BackgroundType.Transparent}};
+    const container=document.getElementById('hidden-pbi-container');
+    const extractedVisuals=await new Promise((resolve,reject)=>{
+      const report=powerbi.embed(container,config);
+      report.on('loaded',async()=>{
+        try{
+          const pages=await report.getPages();
+          const visuals=[];
+          const ignoreTypes=new Set(['shape','image','textbox','card','multiRowCard']);
+          for(const page of pages){
+            await page.setActive();
+            const pageVisuals=await page.getVisuals();
+            for(const vis of pageVisuals){
+              if(ignoreTypes.has(vis.type))continue;
+              let mappedType='bar';
+              if(vis.type.includes('pie')||vis.type.includes('donut'))mappedType='pie';
+              if(vis.type.includes('table')||vis.type.includes('matrix'))mappedType='table';
+              let dimensionName=vis.title||'Unknown',measureName='';
+              try{
+                const result=await vis.exportData(models.ExportDataType.Summarized);
+                if(result?.data){const headers=result.data.split('\n')[0].split(',');if(headers.length>=1)dimensionName=headers[0].replace(/"/g,'').trim();if(headers.length>=2)measureName=headers[1].replace(/"/g,'').trim();}
+              }catch(e){console.warn(`exportData failed for ${vis.title}:`,e);}
+              visuals.push({visual_name:vis.title||`${vis.type} on ${page.displayName}`,visual_type:mappedType,dimension:dimensionName,measure_name:measureName});
+            }
+          }
+          powerbi.reset(container);resolve(visuals);
+        }catch(err){powerbi.reset(container);reject(err);}
+      });
+      report.on('error',e=>{powerbi.reset(container);reject(new Error(e.detail?.message||JSON.stringify(e.detail)));});
+    });
+    document.getElementById('visual-specs').value=JSON.stringify(extractedVisuals,null,2);
+    document.getElementById('filter-context').value='{}';
+    stepD('sp-extract');
+    setExtractStatus('done',`${extractedVisuals.length} visual(s) extracted`);
+    addLog(`✅ Extracted ${extractedVisuals.length} visual(s): ${extractedVisuals.map(v=>v.visual_name).join(', ')}`,'success');
+    return extractedVisuals;
+  }catch(err){
+    stepE('sp-extract');
+    setExtractStatus('warn',`Skipped: ${err.message}`);
+    addLog(`⚠ Visual extraction failed: ${err.message} — continuing without visuals`,'warn');
+    return null;
+  }
+}
+
+async function startValidation(){
+  if(!selDb){alert('Select a database first.');return;}
+  if(!pbiParams().workspace||!pbiParams().dataset){alert('Enter Power BI workspace and dataset names.');return;}
+  ['b-log','b-sql','b-vis','b-res'].forEach(id=>document.getElementById(id).textContent='0');
+  document.getElementById('log-content').innerHTML='';
+  document.getElementById('sql-cards').innerHTML='';
+  document.getElementById('vis-cards').innerHTML='';
+  document.getElementById('res-cards').innerHTML='';
+  document.getElementById('sum-bar').classList.remove('vis');
+  Object.keys(visStore).forEach(k=>delete visStore[k]);
+  ['sp-extract','sp-pbi','sp-model','sp-meas','sp-sql','sp-scal','sp-vis'].forEach(id=>{const el=document.getElementById(id);el.className='ps';el.querySelector('.si').className='si';el.querySelector('.si').textContent='○';});
+  document.getElementById('extract-status').className='extract-status';
+  // Reset measure state so stale selections from previous runs don't carry over
+  allMeasures=[];selectedMeas=new Set();
+  document.getElementById('measure-list').innerHTML='';
+  document.getElementById('sel-count').textContent='0';
+  document.getElementById('run-btn').disabled=true;
+  document.getElementById('stop-btn').disabled=false;
+  document.getElementById('gstatus').textContent='running...';
+  document.getElementById('gstatus').className='running';
+  sw('log');
+
+  // ── STEP 1: Auto-extract visuals if report name is set ────────
+  const reportName=document.getElementById('report-name').value.trim();
+  if(reportName){
+    await autoExtractVisuals();
+    await new Promise(r=>setTimeout(r,500));
+  } else {
+    stepD('sp-extract');
+    addLog('ℹ No report name provided — skipping visual extraction','info');
+  }
+
+  // ── STEP 2: Parse config textareas (now populated if extraction ran) ──
+  let visualSpecs=[],filterContext={};
+  try{visualSpecs=parseVisualSpecs();}catch(e){alert(e.message);_finishRun();return;}
+  try{filterContext=parseFilterContext();}catch(e){alert(e.message);_finishRun();return;}
+
+  // ── STEP 3: Kick off backend SSE stream ───────────────────────
+  // Only send measure_filter if the UI list was actually populated for this run.
+  // If allMeasures is empty the user hasn't seen the measures yet → send [] so backend validates all.
+  const activeMeasureFilter = allMeasures.length > 0 ? [...selectedMeas] : [];
+  const body={...pbiParams(),...sqlParams(),database:selDb,measure_filter:activeMeasureFilter,visual_specs:visualSpecs,report_visuals:visualSpecs,report_filter_context:filterContext};
+  const startRes=await fetch('/api/validate/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const{run_id}=await startRes.json();
+  currentRunId=run_id;
+  const es=new EventSource(`/api/validate/stream/${run_id}`);
+  currentES=es;
+  es.onmessage=e=>{const ev=JSON.parse(e.data);handleEvent(ev);if(ev.type==='done'){es.close();if(currentES===es)currentES=null;}};
+  es.onerror=()=>{addLog('Connection lost.','error');es.close();if(currentES===es)currentES=null;currentRunId=null;_finishRun();document.getElementById('gstatus').textContent='error';document.getElementById('gstatus').className='';};
+}
+
+function _finishRun(){document.getElementById('run-btn').disabled=false;document.getElementById('stop-btn').disabled=true;}
+async function stopValidation(){if(!currentRunId)return;document.getElementById('stop-btn').disabled=true;try{await fetch(`/api/validate/stop/${currentRunId}`,{method:'POST'});}catch(_){}if(currentES){currentES.close();currentES=null;}currentRunId=null;_finishRun();document.getElementById('gstatus').textContent='stopped';document.getElementById('gstatus').className='';addLog('Stop requested.','warn');}
+
+function pbiParams(){return{workspace:document.getElementById('pbi-ws').value.trim(),dataset:document.getElementById('pbi-ds').value.trim()};}
+function parseVisualSpecs(){const raw=document.getElementById('visual-specs').value.trim();if(!raw)return[];let p;try{p=JSON.parse(raw);}catch(e){throw new Error('Visual specs JSON is invalid.');}if(!Array.isArray(p))throw new Error('Visual specs must be a JSON array.');return p;}
+function parseFilterContext(){const raw=document.getElementById('filter-context').value.trim();if(!raw)return{};let p;try{p=JSON.parse(raw);}catch(e){throw new Error('Filter context JSON is invalid.');}if(!p||typeof p!=='object'||Array.isArray(p))throw new Error('Filter context must be a JSON object.');return p;}
+function sqlParams(){return{server:document.getElementById('sql-srv').value.trim(),trusted:authMode==='win',username:document.getElementById('sql-usr')?.value||'',password:document.getElementById('sql-pwd')?.value||''};}
+function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function slug(s){return s.replace(/[^a-zA-Z0-9]/g,'_');}
+function fmt(n){if(n===null||n===undefined)return '-';return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});}
+function fmtSQL(s){return(s||'').replace(/\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|HAVING|JOIN|LEFT JOIN|INNER JOIN|ON|AND|OR|OVER|PARTITION BY|AS|SUM|COUNT|AVG|MIN|MAX|CASE|WHEN|THEN|ELSE|END|TRY_CAST|DISTINCT|WITH|UNION|ALL)\b/gi,m=>m.toUpperCase());}
+</script>
+</body>
+</html>
